@@ -580,7 +580,7 @@ body.quiet .firefly{animation:none}
 
 </section>
 </main>
-<footer><span class="edition">Christmas edition</span><span>Understanding ageing, caring for lives · © 2026 Jiayin Tian</span><a href="#contact">Get in touch ↗</a></footer>
+<footer><button id="visitPrefs" type="button">Privacy</button><span class="edition">Christmas edition</span><span>Understanding ageing, caring for lives · © 2026 Jiayin Tian</span><a href="#contact">Get in touch ↗</a></footer>
 </div>
 
 </div><dialog id="loupe" aria-label="Illustrated field notes"><div class="tools"><button id="back">← Prev</button><span id="counter"></span><button id="forward">Next →</button><button class="dismiss" id="dismiss" aria-label="Close">×</button></div><div id="focusArt"></div><p id="legend" aria-live="polite"></p></dialog><script>
@@ -1096,4 +1096,59 @@ start(false);
  new ResizeObserver(queue).observe(list);
  queue();
 })();
-</script></body></html>
+</script><style>
+#visitChoice{position:fixed;z-index:120;left:50%;bottom:14px;transform:translateX(-50%);box-shadow:0 6px 30px #46271719;background:#fffcf5;color:#193e35;border:1px solid #dbc6ae;border-radius:15px;font:14px/1.45 "Segoe UI",Arial,sans-serif;width:min(570px,94%);padding:15px 20px;max-height:70svh;overflow:auto}
+#visitChoice p{margin:0 0 10px}#visitChoice button{border:1px solid #9a8573;color:#193e35;border-radius:22px;padding:6px 15px;margin:2px 8px 0 0;font:inherit;cursor:pointer}
+#visitChoice button:hover{background:#f2eadb}#visitChoice summary{cursor:pointer;text-decoration:underline;margin-bottom:6px}
+#visitPrefs{font-size:13px;text-decoration:underline;color:inherit}
+</style>
+<aside id="visitChoice" hidden aria-label="Optional visitor statistics">
+<p><b>May I count your visit?</b> If you agree, I’ll get a notification when you arrive. I use a temporary session ID to count visits, pages viewed and article links opened.</p>
+<details><summary>Privacy details</summary><p>Cloudflare processes your IP to estimate your country or region. I keep the region, a shortened network address, session ID, times and activity for up to 30 days plus daily cleanup. Bark receives a generic alert without your IP or browsing details. The session ID expires after 30 minutes of inactivity. This browser remembers your choice. Change it in Privacy at the bottom of the page. GitHub Pages hosts the site independently.</p></details>
+<button id="visitYes" type="button">Allow</button><button id="visitNo" type="button">Decline</button>
+</aside>
+<script>
+(()=>{
+'use strict';
+const base='https://jiayin-visits.jiayintian-lab.workers.dev',box=document.getElementById('visitChoice'),pref=document.getElementById('visitPrefs');
+const key='jt.choice.v1',sk='jt.session.v1';
+const restricted=()=>navigator.globalPrivacyControl===true||navigator.doNotTrack==='1';
+let allowed=false;
+function read(k){try{return localStorage.getItem(k)}catch{return null}}
+function save(k,v){try{v===null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch{}}
+function page(){const name=location.hash.slice(1);return ['about','research','publications','field-notes','contact'].includes(name)?name:'home'}
+let cached;
+function mark(p){
+ if(!allowed||restricted()||document.visibilityState!=='visible'||location.origin!=='https://jiayintian.github.io')return;
+ const t=Date.now();let s;
+ try{s=JSON.parse(read(sk))||cached}catch{}
+ if(!s||t-s.t>=1800000||t<s.t||!/^[a-f0-9]{32}$/.test(s.id))s={id:crypto.randomUUID().replaceAll('-','')};
+ if(s.p===p&&t-s.t<1500)return;
+ s.t=t;s.p=p;cached=s;save(sk,JSON.stringify(s));
+ fetch(base+'/visit',{method:'POST',body:JSON.stringify({p,sid:s.id,ok:true}),keepalive:true,credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store'}).catch(()=>{});
+}
+function choose(on){
+ allowed=on&&!restricted();save(key,allowed?'yes':'no');box.hidden=true;
+ if(allowed)mark(page());else{cached=null;save(sk,null)}
+}
+pref.onclick=()=>{box.hidden=!box.hidden;if(!box.hidden)document.getElementById('visitNo').focus()};
+document.getElementById('visitYes').onclick=()=>choose(true);
+document.getElementById('visitNo').onclick=()=>choose(false);
+if(restricted()){
+ document.getElementById('visitYes').disabled=true;
+ box.querySelector('p').textContent='Your browser asks not to be tracked. Visitor statistics are off.';
+}else{
+ allowed=read(key)==='yes';box.hidden=allowed||read(key)==='no';
+}
+addEventListener('storage',ev=>{if(ev.key===key||ev.key===null){allowed=read(key)==='yes';box.hidden=true;cached=null}});
+addEventListener('hashchange',()=>mark(page()));
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')mark(page())});
+document.addEventListener('click',ev=>{
+ const a=ev.target.closest('a[href]');if(!a||page()!=='publications')return;
+ if(a.hostname==='doi.org')mark(a.pathname.includes('1242356')?'paper-social':'paper-care');
+ if(a.hostname==='rkyj.ruc.edu.cn'||a.hostname==='leo.aichi-u.ac.jp')mark('paper-journal');
+},{capture:true});
+mark(page());
+})();
+</script>
+</body></html>
